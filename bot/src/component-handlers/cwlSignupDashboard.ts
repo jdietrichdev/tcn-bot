@@ -3,6 +3,7 @@ import {
   APIMessageSelectMenuInteractionData,
   APIInteractionGuildMember,
   ComponentType,
+  ButtonStyle,
   PermissionFlagsBits,
 } from "discord-api-types/v10";
 import { getClan } from "../adapters/coc-api-adapter";
@@ -11,8 +12,12 @@ import {
   sendMessage,
   updateMessage,
   updateResponse,
+  getGuildRoleContext,
+  getServerUser,
+  grantRole,
+  removeRole,
 } from "../adapters/discord-adapter";
-import { getConfig } from "../util/serverConfig";
+import { getConfig, getCwlClanRoleId } from "../util/serverConfig";
 import {
   buildCwlDashboardMessage,
   buildCwlRosterMessage,
@@ -23,6 +28,7 @@ import {
 import { loadTownHallEmojiMap } from "../util/townHallEmoji";
 import {
   getCwlSignupById,
+  listCwlSignups,
   saveCwlSignup,
 } from "../util/cwlSignupStore";
 
@@ -243,6 +249,155 @@ export const handleCwlSignupDashboard = async (
       throw new Error("The selected clan is no longer part of this signup.");
     }
     const clan = signup.clans[clanIndex];
+
+    if (action === "role_add" || action === "role_remove") {
+      if (!interaction.member ||
+          (BigInt(interaction.member.permissions) & BigInt(PermissionFlagsBits.ManageRoles)) === 0n &&
+          (BigInt(interaction.member.permissions) & BigInt(PermissionFlagsBits.Administrator)) === 0n) {
+        throw new Error("You need Manage Roles permission to manage roster roles.");
+      }
+      await updateResponse(interaction.application_id, interaction.token, {
+        content: `Choose a role to ${action === "role_add" ? "add to" : "remove from"} the **${clan.name}** roster.`,
+        embeds: [],
+        components: [
+          {
+            type: ComponentType.ActionRow,
+            components: [{
+              type: ComponentType.RoleSelect,
+              custom_id: `cwl_dashboard_role_select_${action === "role_add" ? "add" : "remove"}:${signupId}:${clanTag}`,
+              placeholder: "Select a role",
+              min_values: 1,
+              max_values: 1,
+            }],
+          },
+          {
+            type: ComponentType.ActionRow,
+            components: [{
+              type: ComponentType.Button,
+              style: ButtonStyle.Secondary,
+              label: "Back",
+              custom_id: `cwl_dashboard_refresh:${signupId}:${clanTag}`,
+            }],
+          },
+        ],
+      });
+      return;
+    }
+
+    if (action === "role_select_add" || action === "role_select_remove") {
+      if (interaction.data.component_type !== ComponentType.RoleSelect) {
+        throw new Error("Select a role using the role picker.");
+      }
+      const roleId = interaction.data.values[0];
+      if (!roleId || !/^\d{17,20}$/.test(roleId)) {
+        throw new Error("Select a valid role.");
+      }
+      const mode = action === "role_select_add" ? "add" : "remove";
+      const confirmId = `cwl_dashboard_role_confirm_${mode}:${signupId}:${clanTag}:${roleId}`;
+      if (confirmId.length > 100) throw new Error("The signup identifier is too long for this action.");
+      await updateResponse(interaction.application_id, interaction.token, {
+        content: `Confirm ${mode === "add" ? "adding" : "removing"} <@&${roleId}> ${mode === "add" ? "to" : "from"} the **${clan.name}** roster. Members of another roster using this role will keep it.`,
+        allowed_mentions: { parse: [] },
+        components: [{
+          type: ComponentType.ActionRow,
+          components: [
+            { type: ComponentType.Button, style: mode === "add" ? ButtonStyle.Success : ButtonStyle.Danger, label: "Confirm", custom_id: confirmId },
+            { type: ComponentType.Button, style: ButtonStyle.Secondary, label: "Cancel", custom_id: `cwl_dashboard_refresh:${signupId}:${clanTag}` },
+          ],
+        }],
+      });
+      return;
+    }
+
+    if (action === "role_confirm_add" || action === "role_confirm_remove") {
+      const guildId = interaction.guild_id;
+      const member = interaction.member;
+      const roleId = interaction.data.custom_id.split(":")[3];
+      if (!guildId || !member || !roleId || !/^\d{17,20}$/.test(roleId)) {
+        throw new Error("Invalid roster role action.");
+      }
+      const permissions = BigInt(member.permissions);
+      if ((permissions & BigInt(PermissionFlagsBits.ManageRoles)) === 0n &&
+          (permissions & BigInt(PermissionFlagsBits.Administrator)) === 0n) {
+        throw new Error("You need Manage Roles permission to manage roster roles.");
+      }
+      const { ownerId, roles } = await getGuildRoleContext(guildId);
+      const target = roles.find((role) => role.id === roleId);
+      if (!target || target.managed || target.id === guildId) {
+        throw new Error("That role cannot be managed.");
+      }
+      const aboveTarget = roles.some((role) =>
+        member.roles.includes(role.id) &&
+        (role.position > target.position ||
+          (role.position === target.position && BigInt(role.id) < BigInt(target.id)))
+      );
+      if (member.user.id !== ownerId && !aboveTarget) {
+        throw new Error("You can only manage roles below your highest role.");
+      }
+      const adding = action === "role_confirm_add";
+      const users = [...new Set((clan.accounts ?? []).map((account) => account.userId))];
+      if (!users.length) throw new Error("The selected roster has no accounts.");
+      const config = getConfig(guildId);
+      const protectedUsers = new Set<string>();
+      if (!adding) {
+        const otherSignups = await listCwlSignups(guildId);
+        const relevantSignups = otherSignups.filter((item) =>
+          item.status === "open" || item.sk === signup.sk
+        );
+        if (!relevantSignups.some((item) => item.sk === signup.sk)) relevantSignups.push(signup);
+        for (const otherSignup of relevantSignups) {
+          for (const otherClan of otherSignup.clans) {
+            if (otherSignup.sk === signup.sk && otherClan.tag === clan.tag) continue;
+            if (getCwlClanRoleId(config, otherClan) === roleId || otherClan.bulkRoleIds?.includes(roleId)) {
+              for (const account of otherClan.accounts ?? []) protectedUsers.add(account.userId);
+            }
+          }
+        }
+      } else {
+        clan.bulkRoleIds = [...new Set([...(clan.bulkRoleIds ?? []), roleId])];
+        await saveCwlSignup(signup);
+      }
+      const failed: string[] = [];
+      let updated = 0;
+      let skipped = 0;
+      for (const userId of users) {
+        if (!adding && protectedUsers.has(userId)) {
+          skipped++;
+          continue;
+        }
+        try {
+          if (member.user.id !== ownerId && userId !== member.user.id) {
+            const recipient = await getServerUser(guildId, userId);
+            const recipientRoles = roles.filter((role) => recipient.roles.includes(role.id));
+            const actorRoles = roles.filter((role) => member.roles.includes(role.id));
+            const isHigher = (left: typeof target, right: typeof target) =>
+              left.position > right.position ||
+              (left.position === right.position && BigInt(left.id) < BigInt(right.id));
+            if (userId === ownerId ||
+                recipientRoles.some((recipientRole) =>
+                  !actorRoles.some((actorRole) => isHigher(actorRole, recipientRole))
+                )) {
+              throw new Error("Member is not below the operator in the role hierarchy.");
+            }
+          }
+          if (adding) await grantRole(guildId, userId, roleId, true);
+          else await removeRole(guildId, userId, roleId, true);
+          updated++;
+        } catch (error) {
+          console.error(`Failed to ${adding ? "add" : "remove"} roster role for ${userId}`, error);
+          failed.push(userId);
+        }
+      }
+      if (!adding && !failed.length) {
+        clan.bulkRoleIds = (clan.bulkRoleIds ?? []).filter((id) => id !== roleId);
+        await saveCwlSignup(signup);
+      }
+      const result = `${adding ? "Added" : "Removed"} role ${roleId} ${adding ? "for" : "from"} ${updated} member(s).` +
+        (skipped ? ` Kept for ${skipped} member(s) on another roster using this role.` : "") +
+        (failed.length ? ` Failed for ${failed.length}: ${failed.map((id) => `\`${id}\``).join(", ")}.` : "");
+      await showDashboard(interaction, signup, clanTag, result);
+      return;
+    }
 
     if (action === "remove") {
       if (clan.messageId && signup.channelId) {

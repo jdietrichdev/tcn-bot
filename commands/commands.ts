@@ -76,7 +76,10 @@ export const link = new SlashCommandBuilder()
           .setDescription('Player tag')
           .setRequired(true)
           .setAutocomplete(true);
-      });
+      })
+      .addUserOption((option) =>
+        option.setName('user').setDescription('Discord user whose link to remove (admin only)'),
+      );
   });
 
 export const apiTokenHelp = new SlashCommandBuilder()

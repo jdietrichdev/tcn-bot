@@ -17,6 +17,7 @@ export interface CwlSignupClan {
   capacity?: number;
   minTownHall?: number;
   roleId?: string;
+  bulkRoleIds?: string[];
   signupOpen?: boolean;
 }
 
@@ -83,6 +84,9 @@ export const isCwlSignupClan = (value: unknown): value is CwlSignupClan =>
   (value.minTownHall === undefined ||
     typeof value.minTownHall === "number") &&
   (value.roleId === undefined || typeof value.roleId === "string") &&
+  (value.bulkRoleIds === undefined ||
+    (Array.isArray(value.bulkRoleIds) &&
+      value.bulkRoleIds.every((role) => typeof role === "string"))) &&
   (value.signupOpen === undefined || typeof value.signupOpen === "boolean") &&
   (value.accounts === undefined ||
     (Array.isArray(value.accounts) && value.accounts.every(isCwlRosterAccount)));
@@ -399,6 +403,20 @@ export const buildCwlDashboardMessage = (
         style: ButtonStyle.Danger,
         label: "Remove player",
         custom_id: `cwl_dashboard_remove_player:${signupId}:${selectedClanTag ?? ""}`,
+        disabled: !selectedClan || (selectedClan.accounts?.length ?? 0) === 0,
+      },
+      {
+        type: ComponentType.Button,
+        style: ButtonStyle.Success,
+        label: "Add role to roster",
+        custom_id: `cwl_dashboard_role_add:${signupId}:${selectedClanTag ?? ""}`,
+        disabled: !selectedClan || (selectedClan.accounts?.length ?? 0) === 0,
+      },
+      {
+        type: ComponentType.Button,
+        style: ButtonStyle.Danger,
+        label: "Remove role from roster",
+        custom_id: `cwl_dashboard_role_remove:${signupId}:${selectedClanTag ?? ""}`,
         disabled: !selectedClan || (selectedClan.accounts?.length ?? 0) === 0,
       },
     ],

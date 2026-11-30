@@ -54,6 +54,65 @@ export interface PlayerCwlHistoryStats {
   attackCount: number;
 }
 
+export interface PlayerCwlDefenseStats {
+  count: number;
+  totalStars: number;
+  averageStars?: number;
+  totalDestruction?: number;
+}
+
+export const getPlayerCwlDefenseStats = async (
+  playerTag: string,
+  season: string
+): Promise<PlayerCwlDefenseStats | undefined> => {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(season)) {
+    throw new Error(`Invalid CWL season: ${season}`);
+  }
+  const [year, month] = season.split("-").map(Number);
+  const start = new Date(Date.UTC(year, month - 1, 1));
+  const end = new Date(Date.UTC(year, month, 1) - 1);
+  const response = await axios.get<{
+    items: Array<{
+      defenses: Array<{ stars: number; destructionPercentage?: number }>;
+    }>;
+  }>(`${CLASHKING_BASE_URL}/v2/player/${encodeURIComponent(playerTag)}/war/stats`, {
+    params: {
+      type: "cwl",
+      limit: 500,
+      "time[after]": start.toISOString(),
+      "time[before]": end.toISOString(),
+    },
+    timeout: 10000,
+  });
+  if (!Array.isArray(response.data.items)) {
+    throw new Error("ClashKing returned invalid CWL defense history.");
+  }
+  if (response.data.items.length === 0) return undefined;
+  const defenses = response.data.items.flatMap((war) => {
+    if (!Array.isArray(war.defenses)) {
+      throw new Error("ClashKing returned incomplete CWL defense history.");
+    }
+    return war.defenses;
+  });
+  if (defenses.some((defense) =>
+    !Number.isFinite(defense.stars) || defense.stars < 0 || defense.stars > 3
+  )) {
+    throw new Error("ClashKing returned invalid CWL defense stars.");
+  }
+  const totalStars = defenses.reduce((sum, defense) => sum + defense.stars, 0);
+  return {
+    count: defenses.length,
+    totalStars,
+    averageStars: defenses.length ? totalStars / defenses.length : undefined,
+    totalDestruction: defenses.every((defense) =>
+      typeof defense.destructionPercentage === "number" &&
+      Number.isFinite(defense.destructionPercentage)
+    )
+      ? defenses.reduce((sum, defense) => sum + (defense.destructionPercentage ?? 0), 0)
+      : undefined,
+  };
+};
+
 const CWL_LEAGUE_NAMES: Record<number, string> = {
   48000000: "Unranked",
   48000001: "Bronze League III",

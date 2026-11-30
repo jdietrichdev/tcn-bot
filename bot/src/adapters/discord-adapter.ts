@@ -828,14 +828,23 @@ export const getServerUser = async (
 export const getServerMembers = async (
   guildId: string
 ): Promise<APIGuildMember[]> => {
-  const url = `${BASE_URL}/guilds/${guildId}/members?limit=1000`;
+  const url = `${BASE_URL}/guilds/${guildId}/members`;
   try {
-    const response = await axios.get(url, {
-      headers: {
-        Authorization: `Bot ${process.env.BOT_TOKEN}`,
-      },
-    });
-    return response.data;
+    const members: APIGuildMember[] = [];
+    let after: string | undefined;
+    let page: APIGuildMember[];
+    do {
+      const response = await axios.get<APIGuildMember[]>(url, {
+        headers: {
+          Authorization: `Bot ${process.env.BOT_TOKEN}`,
+        },
+        params: { limit: 1000, ...(after ? { after } : {}) },
+      });
+      page = response.data;
+      members.push(...page);
+      after = page[page.length - 1]?.user.id;
+    } while (page.length === 1000);
+    return members;
   } catch (err) {
     if (axios.isAxiosError(err)) {
       throw new DiscordError(
@@ -847,6 +856,18 @@ export const getServerMembers = async (
       throw new Error(`Unexpected error: ${err}`);
     }
   }
+};
+
+export const getGuildRoleContext = async (guildId: string): Promise<{
+  ownerId: string;
+  roles: APIRole[];
+}> => {
+  const headers = { Authorization: `Bot ${process.env.BOT_TOKEN}` };
+  const [guild, roles] = await Promise.all([
+    axios.get<{ owner_id: string }>(`${BASE_URL}/guilds/${guildId}`, { headers }),
+    axios.get<APIRole[]>(`${BASE_URL}/guilds/${guildId}/roles`, { headers }),
+  ]);
+  return { ownerId: guild.data.owner_id, roles: roles.data };
 };
 
 export const createRole = async (
@@ -906,7 +927,8 @@ export const deleteRole = async (guildId: string, roleId: string) => {
 export const grantRole = async (
   guildId: string,
   userId: string,
-  roleId: string
+  roleId: string,
+  strict = false
 ) => {
   const url = `${BASE_URL}/guilds/${guildId}/members/${userId}/roles/${roleId}`;
   try {
@@ -922,7 +944,7 @@ export const grantRole = async (
     );
   } catch (err) {
     if (axios.isAxiosError(err)) {
-      if (err.response?.status === 404) {
+      if (err.response?.status === 404 && !strict) {
         console.log("User/role no longer in server");
       } else {
         throw new DiscordError(
@@ -940,7 +962,8 @@ export const grantRole = async (
 export const removeRole = async (
   guildId: string,
   userId: string,
-  roleId: string
+  roleId: string,
+  strict = false
 ) => {
   const url = `${BASE_URL}/guilds/${guildId}/members/${userId}/roles/${roleId}`;
   try {
@@ -951,7 +974,7 @@ export const removeRole = async (
     });
   } catch (err) {
     if (axios.isAxiosError(err)) {
-      if (err.response?.status === 404) {
+      if (err.response?.status === 404 && !strict) {
         console.log("User/role no longer in server");
       } else {
         throw new DiscordError(

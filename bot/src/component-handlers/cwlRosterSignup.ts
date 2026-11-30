@@ -20,6 +20,7 @@ import {
   getCwlTryoutCategoryKey,
 } from "../util/cwlSignupEligibility";
 import { createCwlTryoutTicket } from "../util/cwlTryoutTicket";
+import { updateCwlSignupRoles } from "../util/cwlSignupRoles";
 import {
   buildCwlRosterMessage,
   buildLinkedAccountsEmbed,
@@ -292,6 +293,7 @@ const addAccountToRoster = async (
     await saveCwlSignup(signup);
   }
 
+  const roleWarning = await updateCwlSignupRoles(guildId, userId, config);
   const cwlRoleId = getCwlClanRoleId(config, clan);
   if (cwlRoleId) {
     await grantRole(guildId, userId, cwlRoleId);
@@ -303,9 +305,9 @@ const addAccountToRoster = async (
     buildCwlRosterMessage(signup, clan, loadTownHallEmojiMap())
   );
   await updateResponse(interaction.application_id, interaction.token, {
-    content: alreadySignedUp
+    content: (alreadySignedUp
       ? `${canonicalPlayerTag} is already on the **${clan.name}** roster.`
-      : `Added ${accountSummary.name} (${canonicalPlayerTag}) to the **${clan.name}** roster.`,
+      : `Added ${accountSummary.name} (${canonicalPlayerTag}) to the **${clan.name}** roster.`) + roleWarning,
   });
 };
 

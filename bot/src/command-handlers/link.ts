@@ -6,15 +6,15 @@ import {
 import { verify } from '../adapters/coc-api-adapter';
 import { updateResponse } from '../adapters/discord-adapter';
 import { dynamoDbClient } from '../clients/dynamodb-client';
-import { DeleteItemCommand } from '@aws-sdk/client-dynamodb';
 import {
   getMessageSender,
   getSubCommandOptionData,
 } from '../util/interaction-util';
-import { GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { DeleteCommand, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { findPlayerLinks, normalizePlayerTag } from '../util/playerLink';
 import { getConfig } from '../util/serverConfig';
 import { importPointPlayerLinks } from '../util/importPointPlayerLinks';
+import { canAdministerLinks } from '../util/linkPermissions';
 
 export const handleLink = async (
   interaction: APIChatInputApplicationCommandInteraction,
@@ -281,27 +281,51 @@ const unlinkPlayer = async (
   interaction: APIChatInputApplicationCommandInteraction,
 ) => {
   try {
-    const playerTag =
+    const inputTag =
       getSubCommandOptionData<APIApplicationCommandInteractionDataStringOption>(
         interaction,
         'remove',
         'tag',
       ).value;
-    const user = getMessageSender(interaction).id;
-    const response = await dynamoDbClient.send(
-      new DeleteItemCommand({
+    let playerTag: string;
+    try {
+      playerTag = normalizePlayerTag(inputTag);
+    } catch {
+      await updateResponse(interaction.application_id, interaction.token, {
+        content: 'Please provide a valid player tag.',
+      });
+      return;
+    }
+    const actor = getMessageSender(interaction).id;
+    const target = getSubCommandOptionData<APIApplicationCommandInteractionDataUserOption>(
+      interaction, 'remove', 'user',
+    )?.value ?? actor;
+    if (target !== actor && !canAdministerLinks(interaction.guild_id, interaction.member)) {
+      await updateResponse(interaction.application_id, interaction.token, {
+        content: 'Only admins can remove another user’s account link.',
+      });
+      return;
+    }
+    await dynamoDbClient.send(
+      new DeleteCommand({
         TableName: 'BotTable',
-        Key: {
-          pk: { S: user },
-          sk: { S: `player#${playerTag.substring(1)}` },
-        },
+        Key: { pk: target, sk: `player#${playerTag.substring(1)}` },
+        ConditionExpression: 'attribute_exists(pk)',
       }),
     );
-    console.log(response);
     await updateResponse(interaction.application_id, interaction.token, {
-      content: 'User successfully unlinked',
+      content: target === actor
+        ? 'User successfully unlinked'
+        : `Removed ${playerTag} from <@${target}>.`,
+      allowed_mentions: { parse: [] },
     });
   } catch (err) {
+    if (err instanceof Error && err.name === 'ConditionalCheckFailedException') {
+      await updateResponse(interaction.application_id, interaction.token, {
+        content: 'That player tag is not linked to the selected user.',
+      });
+      return;
+    }
     await updateResponse(interaction.application_id, interaction.token, {
       content: 'Failure removing account link, please try again',
     });

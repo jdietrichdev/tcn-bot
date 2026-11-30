@@ -7,6 +7,8 @@ import { getPlayerCWLLeague, getPlayerWarHitRate } from '../adapters/clashking-a
 import { unrosteredDataCache, storeCacheInDynamoDB } from '../component-handlers/unrosteredButton';
 import { fetchCWLResponses, CWLResponse } from '../util/fetchCWLResponses';
 import { WAR_LEAGUE } from '../constants/emojis/coc/cwlLeague';
+import { getConfig } from '../util/serverConfig';
+import { handlePendingCwlCommand } from './pendingCwl';
 
 interface PlayerWithLeague extends PlayerData {
   cwlLeague: string;
@@ -18,6 +20,9 @@ export const handleUnrosteredCommand = async (
 ) => {
   try {
     const guildId = interaction.guild_id!;
+    if (getConfig(guildId).CWL_PENDING_ROLE) {
+      return await handlePendingCwlCommand(interaction);
+    }
     
     const allPlayers = await fetchPlayersWithDetailsFromCSV();
     

@@ -18,6 +18,7 @@ import {
   submitCwlDashboardModal,
 } from "../../src/modal-handlers/cwlDashboard";
 import { CwlSignupRecord } from "../../src/util/cwlSignup";
+import { updateCwlSignupRoles } from "../../src/util/cwlSignupRoles";
 
 jest.mock("../../src/adapters/coc-api-adapter", () => ({
   getPlayer: jest.fn(),
@@ -33,6 +34,9 @@ jest.mock("../../src/clients/dynamodb-client", () => ({
 jest.mock("../../src/component-handlers/cwlSignupDashboard", () => ({
   addCwlClanToSignup: jest.fn(),
   canManageCwlDashboard: jest.fn(),
+}));
+jest.mock("../../src/util/cwlSignupRoles", () => ({
+  updateCwlSignupRoles: jest.fn().mockResolvedValue(""),
 }));
 jest.mock("../../src/util/serverConfig", () => ({
   getCwlClanRoleId: jest.fn((config, clan) =>
@@ -192,6 +196,9 @@ describe("CWL dashboard player management", () => {
       "linked-user",
       "cwl-role"
     );
+    expect(updateCwlSignupRoles).toHaveBeenCalledWith(
+      "guild", "linked-user", expect.objectContaining({ CWL_CLAN_ROLES: expect.any(Object) })
+    );
     expect(jest.mocked(updateResponse)).toHaveBeenCalledWith(
       "application",
       "modal-token",
@@ -212,6 +219,7 @@ describe("CWL dashboard player management", () => {
 
     expect(signup.clans[0].accounts).toEqual([]);
     expect(jest.mocked(getPlayer)).not.toHaveBeenCalled();
+    expect(updateCwlSignupRoles).not.toHaveBeenCalled();
     expect(jest.mocked(updateResponse)).toHaveBeenCalledWith(
       "application",
       "modal-token",
