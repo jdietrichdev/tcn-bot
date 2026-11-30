@@ -1,5 +1,5 @@
 import { APIChatInputApplicationCommandInteraction } from 'discord-api-types/v10';
-import { GetCommand, PutCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { DeleteCommand, GetCommand, PutCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { handleLink } from '../../src/command-handlers/link';
 import { dynamoDbClient } from '../../src/clients/dynamodb-client';
 import { verify } from '../../src/adapters/coc-api-adapter';
@@ -137,5 +137,48 @@ test('create directs an existing unverified link to verification', async () => {
   expect(verify).not.toHaveBeenCalled();
   expect(updateResponse).toHaveBeenCalledWith('app', 'interaction-token', {
     content: expect.stringContaining('/link verify'),
+  });
+});
+
+test('admin can remove another user’s verified link by normalized tag', async () => {
+  send.mockResolvedValueOnce({});
+  await handleLink(interaction('remove', ['1459377224699482379']));
+  const command = send.mock.calls[0][0] as DeleteCommand;
+  expect(command.input.Key).toEqual({ pk: 'target', sk: 'player#ABC' });
+  expect(command.input.ConditionExpression).toBe('attribute_exists(pk)');
+  expect(updateResponse).toHaveBeenCalledWith('app', 'interaction-token', {
+    content: 'Removed #ABC from <@target>.',
+    allowed_mentions: { parse: [] },
+  });
+});
+
+test('non-admin cannot remove another user’s link', async () => {
+  await handleLink(interaction('remove', ['1459375267255554130']));
+  expect(send).not.toHaveBeenCalled();
+  expect(updateResponse).toHaveBeenCalledWith('app', 'interaction-token', {
+    content: expect.stringContaining('Only admins'),
+  });
+});
+
+test('members can still unlink their own account', async () => {
+  const own = interaction('remove');
+  const subcommand = own.data.options?.[0];
+  if (!subcommand || !('options' in subcommand)) throw new Error('Missing options');
+  const index = subcommand.options?.findIndex((option) => option.name === 'user') ?? -1;
+  if (index >= 0) subcommand.options?.splice(index, 1);
+  send.mockResolvedValueOnce({});
+  await handleLink(own);
+  expect((send.mock.calls[0][0] as DeleteCommand).input.Key).toEqual({
+    pk: 'actor', sk: 'player#ABC',
+  });
+});
+
+test('does not report success when a link does not exist', async () => {
+  const error = new Error('Not found');
+  error.name = 'ConditionalCheckFailedException';
+  send.mockRejectedValueOnce(error);
+  await handleLink(interaction('remove', ['1459377224699482379']));
+  expect(updateResponse).toHaveBeenCalledWith('app', 'interaction-token', {
+    content: 'That player tag is not linked to the selected user.',
   });
 });

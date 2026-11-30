@@ -8,6 +8,7 @@ import {
   deleteTicket,
   initiateCwlSignup,
   link,
+  unrostered,
 } from './commands';
 
 export const pointCommands = [
@@ -20,4 +21,5 @@ export const pointCommands = [
   cwlAnnounceRoster,
   cwlDashboard,
   initiateCwlSignup,
+  unrostered,
 ];

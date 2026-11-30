@@ -30,6 +30,7 @@ import {
 import { loadTownHallEmojiMap } from "../util/townHallEmoji";
 import { getConfig, getCwlClanRoleId } from "../util/serverConfig";
 import { getCwlSignupById, saveCwlSignup, findCwlSignupByName } from "../util/cwlSignupStore";
+import { updateCwlSignupRoles } from "../util/cwlSignupRoles";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -406,6 +407,9 @@ export const submitCwlDashboardModal = async (
         (item) => normalizePlayerTag(item.playerTag) !== playerTag
       );
       await saveCwlSignup(signup);
+      const roleWarning = await updateCwlSignupRoles(
+        interaction.guild_id, account.userId, getConfig(interaction.guild_id)
+      );
       const roleId = getCwlClanRoleId(getConfig(interaction.guild_id), targetClan);
       if (roleId) {
         await grantRole(interaction.guild_id, account.userId, roleId);
@@ -422,7 +426,7 @@ export const submitCwlDashboardModal = async (
         interaction,
         signup,
         fromClan.tag,
-        `Denied ${playerTag} for **${fromClan.name}** and added them to the **${targetClan.name}** roster.`
+        `Denied ${playerTag} for **${fromClan.name}** and added them to the **${targetClan.name}** roster.${roleWarning}`
       );
       return;
     }
@@ -474,6 +478,9 @@ export const submitCwlDashboardModal = async (
       }
 
       await saveCwlSignup(signup);
+      const roleWarning = addedUserId
+        ? await updateCwlSignupRoles(interaction.guild_id, addedUserId, getConfig(interaction.guild_id))
+        : "";
       if (addedUserId) {
         const cwlRoleId = getCwlClanRoleId(
           getConfig(interaction.guild_id),
@@ -497,7 +504,7 @@ export const submitCwlDashboardModal = async (
         signup,
         clanTag,
         action === "add_player"
-          ? `Added ${playerTag} to the **${clan.name}** roster.`
+          ? `Added ${playerTag} to the **${clan.name}** roster.${roleWarning}`
           : `Removed ${playerTag} from the **${clan.name}** roster.`
       );
       return;

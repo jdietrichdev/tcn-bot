@@ -2,6 +2,7 @@
 
 - `/link create` links and verifies your player tag using your Clash API token.
 - `/link verify` verifies an unverified tag already linked to your Discord account.
+- `/link remove` unlinks your account; admins can supply `user` to remove another member's verified or unverified link.
 - `/link add` lets a configured admin or co-leader link a tag to a Discord user without verifying it.
 - Point admins and co-leaders, and test server admins, can run `/link import` to import the configured published spreadsheet. The command creates unverified links, skips invalid rows, and leaves existing links unchanged; it reports conflicts and failed writes for review. The spreadsheet's `Verified` column is not used. Both servers use the same link database.
 
@@ -11,3 +12,11 @@ Links created before verification status was recorded are treated as verified. D
 
 The assigned player can press **Ready to Try Out** to notify configured CWL tryout staff. Closing a CWL tryout ticket saves its transcript and deletes the channel; other ticket types keep their existing close behavior.
 Staff roles must be mentionable, or the bot must have the Mention Everyone permission in the ticket, for Discord to deliver role notifications. The button is added to newly created tickets.
+
+# Point CWL pending list
+
+`/unrostered` lists linked accounts belonging to members with the CWL Pending role, excluding members already signed up in an open CWL signup and accounts already on a stored roster. It sorts by previous CWL league and average stars. Attack totals cover the latest recorded CWL season; defense totals cover CWL wars ending in that season's calendar month. Both use ClashKing's observed history; unavailable data is shown as such. The paginated list is a snapshot and expires after 15 minutes.
+
+Successful Point roster signups, including staff additions, grant CWL Ready and remove CWL Pending. Tryout requests do not change these roles until the player is added. The bot needs permission to manage both roles. Deploy the bot and register Point's updated slash commands before use.
+
+The CWL dashboard lets authorized staff with Manage Roles choose and confirm a role to add to or remove from all members of a selected roster. Each member is processed once. Removal preserves members on other active rosters using the same configured clan role or a role previously bulk-added through the dashboard. Roles assigned outside these mechanisms cannot be associated with a roster automatically. Failures are reported by Discord user ID; retry after resolving permissions or hierarchy issues.

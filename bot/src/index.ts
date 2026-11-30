@@ -56,6 +56,12 @@ export const proxy = async (
     response = await createModal(body, body.data.custom_id);
   } else if (
     body.type === InteractionType.MessageComponent &&
+    body.data.custom_id.startsWith("pending_cwl:")
+  ) {
+    const { handlePendingCwlPagination } = await import("./command-handlers/pendingCwl");
+    response = await handlePendingCwlPagination(body);
+  } else if (
+    body.type === InteractionType.MessageComponent &&
     body.data.custom_id.startsWith("unrostered_")
   ) {
     console.log("Unrostered pagination button clicked");

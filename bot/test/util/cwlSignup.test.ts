@@ -178,5 +178,7 @@ describe("CWL signup embeds", () => {
       label: "Remove player",
       disabled: true,
     });
+    expect(playerRow.components[2]).toMatchObject({ label: "Add role to roster", disabled: true });
+    expect(playerRow.components[3]).toMatchObject({ label: "Remove role from roster", disabled: true });
   });
 });

@@ -16,6 +16,7 @@ import {
   handleCwlRosterSignup,
 } from "../../src/component-handlers/cwlRosterSignup";
 import { CwlSignupRecord } from "../../src/util/cwlSignup";
+import { updateCwlSignupRoles } from "../../src/util/cwlSignupRoles";
 
 jest.mock("../../src/adapters/discord-adapter", () => ({
   grantRole: jest.fn(),
@@ -30,6 +31,9 @@ jest.mock("../../src/adapters/clashking-adapter", () => ({
 }));
 jest.mock("../../src/util/cwlTryoutTicket", () => ({
   createCwlTryoutTicket: jest.fn(),
+}));
+jest.mock("../../src/util/cwlSignupRoles", () => ({
+  updateCwlSignupRoles: jest.fn().mockResolvedValue(""),
 }));
 jest.mock("../../src/util/serverConfig", () => ({
   getCwlClanRoleId: jest.fn((config, clan) =>
@@ -212,6 +216,9 @@ describe("CWL roster signup button", () => {
       "discord-user",
       "cwl-role"
     );
+    expect(updateCwlSignupRoles).toHaveBeenCalledWith(
+      "guild", "discord-user", expect.objectContaining({ CWL_CLAN_ROLES: expect.any(Object) })
+    );
     expect(jest.mocked(updateResponse)).toHaveBeenCalledWith(
       "application",
       "interaction-token",
@@ -298,6 +305,7 @@ describe("CWL roster signup button", () => {
       })
     );
     expect(jest.mocked(updateMessage)).not.toHaveBeenCalled();
+    expect(updateCwlSignupRoles).not.toHaveBeenCalled();
     expect(jest.mocked(updateResponse)).toHaveBeenLastCalledWith(
       "application",
       "interaction-token",
