@@ -1,7 +1,8 @@
 import { APIChatInputApplicationCommandInteraction } from "discord-api-types/v10";
 import { sendMessage, updateResponse } from "../../src/adapters/discord-adapter";
 import { handleCwlAnnounceRoster } from "../../src/command-handlers/cwlAnnounceRoster";
-import { findCwlSignupByName } from "../../src/util/cwlSignupStore";
+import { findCwlSignupByName, saveCwlSignup } from "../../src/util/cwlSignupStore";
+import { refreshCwlRosterAccounts } from "../../src/util/cwlRosterRefresh";
 
 jest.mock("../../src/adapters/discord-adapter", () => ({
   sendMessage: jest.fn(),
@@ -9,6 +10,10 @@ jest.mock("../../src/adapters/discord-adapter", () => ({
 }));
 jest.mock("../../src/util/cwlSignupStore", () => ({
   findCwlSignupByName: jest.fn(),
+  saveCwlSignup: jest.fn(),
+}));
+jest.mock("../../src/util/cwlRosterRefresh", () => ({
+  refreshCwlRosterAccounts: jest.fn(),
 }));
 jest.mock("../../src/util/townHallEmoji", () => ({
   ...jest.requireActual("../../src/util/townHallEmoji"),
@@ -34,7 +39,7 @@ describe("CWL roster announcement command", () => {
     jest.clearAllMocks();
   });
 
-  it("posts each clan as a purple embed without signup controls", async () => {
+  it("posts each clan as a final roster embed with the role mentioned outside the embed", async () => {
     jest.mocked(findCwlSignupByName).mockResolvedValue({
       pk: "guild",
       sk: "signup#november",
@@ -45,6 +50,8 @@ describe("CWL roster announcement command", () => {
           tag: "2CYP9C9QG",
           league: "Master League I",
           link: "https://example.com/minipoint",
+          roleId: "987654321098765432",
+          roleName: "MiniPoint Members",
           accounts: [
             {
               userId: "player",
@@ -71,17 +78,27 @@ describe("CWL roster announcement command", () => {
       "guild",
       "November CWL"
     );
-    expect(sendMessage).toHaveBeenCalledTimes(2);
+    expect(refreshCwlRosterAccounts).toHaveBeenCalledTimes(2);
+    expect(saveCwlSignup).toHaveBeenCalledTimes(1);
     for (const [message, channelId] of jest.mocked(sendMessage).mock.calls) {
       expect(channelId).toBe("target-channel");
       expect(message.components).toBeUndefined();
       expect(message.embeds).toHaveLength(1);
       expect(message.embeds?.[0]).toMatchObject({
-        color: 0x551a8b,
+        title: expect.stringContaining("Final CWL Roster"),
+        color: 0xf1c40f,
       });
     }
-    expect(jest.mocked(sendMessage).mock.calls[0][0].embeds?.[0].description)
+    const [minipointMessage] = jest.mocked(sendMessage).mock.calls[0];
+    expect(minipointMessage.content).toBe("<@&987654321098765432>");
+    expect(minipointMessage.allowed_mentions).toEqual({
+      roles: ["987654321098765432"],
+    });
+    expect(minipointMessage.embeds?.[0].description)
       .toContain("<@player> | **Player One** | Current Clan");
+    const [alphapointMessage] = jest.mocked(sendMessage).mock.calls[1];
+    expect(alphapointMessage.content).toBeUndefined();
+    expect(alphapointMessage.allowed_mentions).toEqual({ roles: [] });
     expect(updateResponse).toHaveBeenCalledWith("application", "token", {
       content:
         "Final CWL rosters for **November CWL** were posted in <#target-channel>.",

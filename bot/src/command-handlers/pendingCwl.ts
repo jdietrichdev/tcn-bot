@@ -21,7 +21,7 @@ import {
 import { getConfig } from "../util/serverConfig";
 import { getCwlLeagueRank } from "../util/cwlSignupEligibility";
 import { listCwlSignups } from "../util/cwlSignupStore";
-import { WAR_LEAGUE } from "../constants/emojis/coc/cwlLeague";
+import { getCwlLeagueEmoji } from "../constants/emojis/coc/cwlLeague";
 
 interface PendingPlayer {
   name: string;
@@ -71,7 +71,7 @@ const pageMessage = (players: PendingPlayer[], page: number, id: string): RESTPo
         const history = player.history;
         const defense = player.defense;
         const league = history?.league ?? "Unavailable";
-        const emoji = WAR_LEAGUE[league as keyof typeof WAR_LEAGUE] ?? "🏆";
+        const emoji = getCwlLeagueEmoji(league);
         return [
           `### ${page * PAGE_SIZE + index + 1}. ${player.name.replace(/([\\*_`~|])/g, "\\$1")} (\`${player.tag}\`)`,
           `> **Discord:** <@${player.userId}>`,

@@ -5,6 +5,7 @@ import {
   cwlAddClan,
   cwlAnnounceRoster,
   cwlDashboard,
+  cwlPing,
   deleteTicket,
   initiateCwlSignup,
   link,
@@ -20,6 +21,7 @@ export const pointCommands = [
   cwlAddClan,
   cwlAnnounceRoster,
   cwlDashboard,
+  cwlPing,
   initiateCwlSignup,
   unrostered,
 ];

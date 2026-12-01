@@ -47,12 +47,15 @@ export const canManageCwlDashboard = (
   const permissions =
     "permissions" in member ? BigInt(member.permissions) : BigInt(0);
   const hasAdminRole = roles.includes(config.ADMIN_ROLE);
+  const hasCoLeadRole = !!config.CO_LEAD_ROLE && roles.includes(config.CO_LEAD_ROLE);
   const hasCwlTryoutStaffRole =
     config.CWL_TRYOUT_STAFF_ROLES?.some((roleId) => roles.includes(roleId)) ??
     false;
   const hasAdminPermission =
     (permissions & BigInt(PermissionFlagsBits.Administrator)) !== BigInt(0);
-  return hasAdminRole || hasAdminPermission || hasCwlTryoutStaffRole;
+  return (
+    hasAdminRole || hasCoLeadRole || hasAdminPermission || hasCwlTryoutStaffRole
+  );
 };
 
 const respond = async (

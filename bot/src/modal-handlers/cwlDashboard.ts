@@ -9,6 +9,7 @@ import {
 } from "discord-api-types/v10";
 import { QueryCommand } from "@aws-sdk/lib-dynamodb";
 import { getPlayer } from "../adapters/coc-api-adapter";
+import { getGuildRoleContext } from "../adapters/discord-adapter";
 import {
   getChannel,
   grantRole,
@@ -30,7 +31,7 @@ import {
 import { loadTownHallEmojiMap } from "../util/townHallEmoji";
 import { getConfig, getCwlClanRoleId } from "../util/serverConfig";
 import { getCwlSignupById, saveCwlSignup, findCwlSignupByName } from "../util/cwlSignupStore";
-import { updateCwlSignupRoles } from "../util/cwlSignupRoles";
+import { revokeCwlClanRoleIfUnused, updateCwlSignupRoles } from "../util/cwlSignupRoles";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -461,6 +462,7 @@ export const submitCwlDashboardModal = async (
       }
 
       let addedUserId: string | undefined;
+      let removedUserId: string | undefined;
       if (action === "add_player") {
         const account = await buildRosterAccount(clan, playerTag);
         addedUserId = account.userId;
@@ -473,14 +475,23 @@ export const submitCwlDashboardModal = async (
         if (accountIndex < 0) {
           throw new Error(`${playerTag} is not on the **${clan.name}** roster.`);
         }
+        removedUserId = accounts[accountIndex].userId;
         accounts.splice(accountIndex, 1);
         clan.accounts = accounts;
       }
 
       await saveCwlSignup(signup);
-      const roleWarning = addedUserId
-        ? await updateCwlSignupRoles(interaction.guild_id, addedUserId, getConfig(interaction.guild_id))
-        : "";
+      let roleWarning = "";
+      if (addedUserId) {
+        roleWarning = await updateCwlSignupRoles(interaction.guild_id, addedUserId, getConfig(interaction.guild_id));
+      } else if (removedUserId) {
+        roleWarning = await revokeCwlClanRoleIfUnused(
+          interaction.guild_id,
+          removedUserId,
+          clan,
+          getConfig(interaction.guild_id)
+        );
+      }
       if (addedUserId) {
         const cwlRoleId = getCwlClanRoleId(
           getConfig(interaction.guild_id),
@@ -505,7 +516,7 @@ export const submitCwlDashboardModal = async (
         clanTag,
         action === "add_player"
           ? `Added ${playerTag} to the **${clan.name}** roster.${roleWarning}`
-          : `Removed ${playerTag} from the **${clan.name}** roster.`
+          : `Removed ${playerTag} from the **${clan.name}** roster.${roleWarning}`
       );
       return;
     }
@@ -558,6 +569,15 @@ export const submitCwlDashboardModal = async (
         throw new Error("Role ID must be a valid Discord role ID or blank.");
       }
       clan.roleId = roleValue || undefined;
+      clan.roleName = undefined;
+      if (roleValue) {
+        const { roles } = await getGuildRoleContext(interaction.guild_id!);
+        const role = roles.find((item) => item.id === roleValue);
+        if (!role) {
+          throw new Error("That role ID was not found in this server.");
+        }
+        clan.roleName = role.name;
+      }
       await saveCwlSignup(signup);
       await refreshSignupMessages(signup);
       await finishSubmission(

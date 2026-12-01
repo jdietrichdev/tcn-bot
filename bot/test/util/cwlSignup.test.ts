@@ -1,5 +1,7 @@
 import {
   buildCwlDashboardMessage,
+  buildCwlFinalRosterEmbed,
+  buildCwlRosterEmbed,
   buildCwlRosterMessage,
   buildCwlSignupEmbed,
   buildLinkedAccountsEmbed,
@@ -180,5 +182,95 @@ describe("CWL signup embeds", () => {
     });
     expect(playerRow.components[2]).toMatchObject({ label: "Add role to roster", disabled: true });
     expect(playerRow.components[3]).toMatchObject({ label: "Remove role from roster", disabled: true });
+  });
+
+  it("paginates long rosters within Discord limits and shows Discord display names", () => {
+    const accounts = Array.from({ length: 120 }, (_, index) => ({
+      userId: `${100000 + index}`,
+      playerTag: `#P${index}`,
+      playerName: `Player ${index} ${"x".repeat(20)}`,
+      clanName: "Current Clan",
+      townHallLevel: 16,
+      discordName: `Member ${index}`,
+    }));
+    const clan: CwlSignupClan = {
+      name: "MiniPoint",
+      tag: "2CYP9C9QG",
+      league: "Master League I",
+      link: "https://link.clashofclans.com/en/?action=OpenClanProfile&tag=2CYP9C9QG",
+      accounts,
+      capacity: 120,
+    };
+
+    const message = buildCwlRosterMessage(
+      { ...signup, clans: [clan] },
+      clan,
+      { "16": "123456789012345678" }
+    );
+    const embed = message.embeds?.[0];
+    expect(embed?.description?.length).toBeLessThanOrEqual(4096);
+    expect(embed?.description).toContain("Member 0");
+    expect(embed?.description).not.toContain("<@100000>");
+    expect(embed?.footer?.text).toContain("Page 1/");
+
+    const pageRow = message.components?.[1];
+    if (!pageRow || !("components" in pageRow)) {
+      throw new Error("Expected a page navigation row.");
+    }
+    expect(pageRow.components[2]).toMatchObject({
+      custom_id: "cwl_roster_page:november:2CYP9C9QG:1",
+      disabled: false,
+    });
+
+    const lastPage = buildCwlRosterMessage(
+      { ...signup, clans: [clan] },
+      clan,
+      { "16": "123456789012345678" },
+      99
+    );
+    expect(lastPage.embeds?.[0]?.description).toContain("Member 119");
+  });
+
+  it("shows the clan role by name instead of a Discord role mention", () => {
+    const clan: CwlSignupClan = {
+      name: "MiniPoint",
+      tag: "2CYP9C9QG",
+      league: "Master League I",
+      link: "https://link.clashofclans.com/en/?action=OpenClanProfile&tag=2CYP9C9QG",
+      accounts: [],
+      roleId: "123456789012345678",
+      roleName: "MiniPoint *Members*",
+    };
+
+    const embed = buildCwlRosterEmbed("November CWL", clan, {});
+
+    expect(embed.footer?.text).toContain("Role MiniPoint \\*Members\\*");
+    expect(embed.footer?.text).not.toContain("<@&");
+  });
+
+  it("separates final roster entries with blank lines", () => {
+    const account = (name: string, tag: string) => ({
+      tag,
+      name,
+      townHall: 15,
+      clanName: "MiniPoint",
+      discordUserId: "123",
+      discordName: name,
+    });
+    const clan = {
+      name: "MiniPoint",
+      tag: "2CYP9C9QG",
+      league: "Master League I",
+      link: "https://link.clashofclans.com/en/?action=OpenClanProfile&tag=2CYP9C9QG",
+      accounts: [account("First", "#AAA"), account("Second", "#BBB")],
+      roleId: "123456789012345678",
+    } as unknown as CwlSignupClan;
+
+    const embed = buildCwlFinalRosterEmbed("November CWL", clan, {});
+    const entries = embed.description?.split("\n\n") ?? [];
+
+    expect(entries).toHaveLength(2);
+    expect(entries[0]).toContain("First");
+    expect(entries[1]).toContain("Second");
   });
 });

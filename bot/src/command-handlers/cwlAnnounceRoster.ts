@@ -5,8 +5,9 @@ import {
 } from "discord-api-types/v10";
 import { sendMessage, updateResponse } from "../adapters/discord-adapter";
 import { getCommandOptionData } from "../util/interaction-util";
-import { buildCwlRosterEmbed } from "../util/cwlSignup";
-import { findCwlSignupByName } from "../util/cwlSignupStore";
+import { buildCwlFinalRosterMessage } from "../util/cwlSignup";
+import { refreshCwlRosterAccounts } from "../util/cwlRosterRefresh";
+import { findCwlSignupByName, saveCwlSignup } from "../util/cwlSignupStore";
 import { loadTownHallEmojiMap } from "../util/townHallEmoji";
 
 export const handleCwlAnnounceRoster = async (
@@ -33,16 +34,13 @@ export const handleCwlAnnounceRoster = async (
 
   const townHallEmojiIds = loadTownHallEmojiMap();
   for (const clan of signup.clans) {
+    await refreshCwlRosterAccounts(guildId, clan);
+  }
+  await saveCwlSignup(signup);
+
+  for (const clan of signup.clans) {
     await sendMessage(
-      {
-        embeds: [
-          buildCwlRosterEmbed(
-            signup.signupName,
-            clan,
-            townHallEmojiIds
-          ),
-        ],
-      },
+      buildCwlFinalRosterMessage(signup, clan, townHallEmojiIds),
       channelId
     );
   }

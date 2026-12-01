@@ -13,6 +13,7 @@ export * from "./cwlAnnounceRoster";
 export * from "./initiateCwlSignup";
 export * from "./addCwlClan";
 export * from "./cwlDashboard";
+export * from "./cwlPing";
 export * from "./cwlQuestions";
 export * from "./infoCwl";
 export * from "./closeTicket";

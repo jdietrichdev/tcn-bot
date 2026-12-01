@@ -1,3 +1,5 @@
+const DEFAULT_LEAGUE_EMOJI = "🏆";
+
 export enum WAR_LEAGUE {
   "Champion League I" = "<:champI:1382362313423585280>",
   "Champion League II" = "<:champII:1382362340070260836>",
@@ -17,4 +19,12 @@ export enum WAR_LEAGUE {
   "Bronze League I" = "<:bronzeI:1382362560883589220>",
   "Bronze League II" = "<:bronzeII:1382362572031791305>",
   "Bronze League III" = "<:bronzeIII:1382362581284425809>",
+  "Titan I CWL" = "<:Titan1:1513963806890524702>",
+  "Titan II CWL" = "<:Titan2:1513963696500768808>",
+  "Titan III CWL" = "<:Titan3:1513963587927019670>",
 }
+
+export const getCwlLeagueEmoji = (league: string): string =>
+  Object.prototype.hasOwnProperty.call(WAR_LEAGUE, league)
+    ? WAR_LEAGUE[league as keyof typeof WAR_LEAGUE]
+    : DEFAULT_LEAGUE_EMOJI;
