@@ -24,7 +24,7 @@ import {
   getCwlTryoutCategoryKey,
 } from "../util/cwlSignupEligibility";
 import { createCwlTryoutTicket } from "../util/cwlTryoutTicket";
-import { updateCwlSignupRoles } from "../util/cwlSignupRoles";
+import { revokeCwlClanRoleIfUnused, updateCwlSignupRoles } from "../util/cwlSignupRoles";
 import {
   buildCwlFinalRosterMessage,
   buildCwlRosterMessage,
@@ -649,6 +649,14 @@ const removeAccountFromRoster = async (
       )
   );
   await saveCwlSignup(signup);
+  const roleWarning = interaction.guild_id
+    ? await revokeCwlClanRoleIfUnused(
+        interaction.guild_id,
+        account.userId,
+        clan,
+        getConfig(interaction.guild_id)
+      )
+    : "";
   if (clan.messageId && signup.channelId) {
     await updateMessage(
       signup.channelId,
@@ -657,7 +665,7 @@ const removeAccountFromRoster = async (
     );
   }
   await updateResponse(interaction.application_id, interaction.token, {
-    content: `Removed ${account.playerTag} from the **${clan.name}** roster.`,
+    content: `Removed ${account.playerTag} from the **${clan.name}** roster.${roleWarning}`,
   });
 };
 

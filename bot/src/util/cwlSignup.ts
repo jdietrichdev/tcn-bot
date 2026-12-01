@@ -6,7 +6,7 @@ import {
   ComponentType,
   RESTPostAPIWebhookWithTokenJSONBody,
 } from "discord-api-types/v10";
-import { WAR_LEAGUE } from "../constants/emojis/coc/cwlLeague";
+import { getCwlLeagueEmoji } from "../constants/emojis/coc/cwlLeague";
 import { getTownHallEmoji } from "./townHallEmoji";
 
 export interface CwlSignupClan {
@@ -194,7 +194,7 @@ const formatRosterAccountLine = (
 };
 
 const getCwlRosterHeader = (clan: CwlSignupClan) => {
-  const leagueEmoji = WAR_LEAGUE[clan.league as keyof typeof WAR_LEAGUE] ?? "🏆";
+  const leagueEmoji = getCwlLeagueEmoji(clan.league);
   return [
     `**${leagueEmoji} ${clan.league}**`,
     `**TOWN HALL  DISCORD  PLAYER  CLAN**`,
@@ -203,7 +203,8 @@ const getCwlRosterHeader = (clan: CwlSignupClan) => {
 
 export const getCwlRosterPages = (
   clan: CwlSignupClan,
-  townHallEmojiIds: Record<string, string>
+  townHallEmojiIds: Record<string, string>,
+  lineSeparator = "\n"
 ): string[] => {
   const lines = (clan.accounts ?? []).map((account) =>
     formatRosterAccountLine(account, townHallEmojiIds)
@@ -217,16 +218,16 @@ export const getCwlRosterPages = (
   let currentLines: string[] = [];
   let currentLength = 0;
   for (const line of lines) {
-    const addedLength = line.length + 1;
+    const addedLength = line.length + lineSeparator.length;
     if (currentLines.length > 0 && currentLength + addedLength > budget) {
-      pages.push(currentLines.join("\n"));
+      pages.push(currentLines.join(lineSeparator));
       currentLines = [];
       currentLength = 0;
     }
     currentLines.push(line);
     currentLength += addedLength;
   }
-  pages.push(currentLines.join("\n"));
+  pages.push(currentLines.join(lineSeparator));
   return pages;
 };
 
@@ -302,6 +303,7 @@ export const buildCwlRosterPageRow = (
 });
 
 const FINAL_ROSTER_COLOR = 0xf1c40f;
+const FINAL_ROSTER_LINE_SEPARATOR = "\n\n";
 
 export const buildCwlFinalRosterEmbed = (
   signupName: string,
@@ -309,7 +311,11 @@ export const buildCwlFinalRosterEmbed = (
   townHallEmojiIds: Record<string, string>,
   page = 0
 ): APIEmbed => {
-  const pages = getCwlRosterPages(clan, townHallEmojiIds);
+  const pages = getCwlRosterPages(
+    clan,
+    townHallEmojiIds,
+    FINAL_ROSTER_LINE_SEPARATOR
+  );
   const pageIndex = Math.min(Math.max(page, 0), pages.length - 1);
   const pageText =
     pages.length > 1 ? ` • Page ${pageIndex + 1}/${pages.length}` : "";

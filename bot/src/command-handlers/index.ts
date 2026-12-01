@@ -40,6 +40,8 @@ export const handleCommand = async (
         return await commands.handleAddCwlClan(event.detail);
       case "cwl-dashboard":
         return await commands.handleCwlDashboard(event.detail);
+      case "cwl-ping":
+        return await commands.handleCwlPing(event.detail);
       case "cwl-questions":
         return await commands.handleCwlQuestions(event.detail);
       case "info-cwl":

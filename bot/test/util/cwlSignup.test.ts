@@ -1,5 +1,6 @@
 import {
   buildCwlDashboardMessage,
+  buildCwlFinalRosterEmbed,
   buildCwlRosterEmbed,
   buildCwlRosterMessage,
   buildCwlSignupEmbed,
@@ -245,5 +246,31 @@ describe("CWL signup embeds", () => {
 
     expect(embed.footer?.text).toContain("Role MiniPoint \\*Members\\*");
     expect(embed.footer?.text).not.toContain("<@&");
+  });
+
+  it("separates final roster entries with blank lines", () => {
+    const account = (name: string, tag: string) => ({
+      tag,
+      name,
+      townHall: 15,
+      clanName: "MiniPoint",
+      discordUserId: "123",
+      discordName: name,
+    });
+    const clan = {
+      name: "MiniPoint",
+      tag: "2CYP9C9QG",
+      league: "Master League I",
+      link: "https://link.clashofclans.com/en/?action=OpenClanProfile&tag=2CYP9C9QG",
+      accounts: [account("First", "#AAA"), account("Second", "#BBB")],
+      roleId: "123456789012345678",
+    } as unknown as CwlSignupClan;
+
+    const embed = buildCwlFinalRosterEmbed("November CWL", clan, {});
+    const entries = embed.description?.split("\n\n") ?? [];
+
+    expect(entries).toHaveLength(2);
+    expect(entries[0]).toContain("First");
+    expect(entries[1]).toContain("Second");
   });
 });

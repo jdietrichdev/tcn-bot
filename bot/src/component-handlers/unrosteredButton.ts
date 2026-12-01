@@ -2,7 +2,7 @@ import { APIMessageComponentInteraction, ComponentType, ButtonStyle, APIEmbed, I
 import { updateMessage } from '../adapters/discord-adapter';
 import { dynamoDbClient } from '../clients/dynamodb-client';
 import { PutCommand, GetCommand, DeleteCommand } from '@aws-sdk/lib-dynamodb';
-import { WAR_LEAGUE } from '../constants/emojis/coc/cwlLeague';
+import { getCwlLeagueEmoji } from '../constants/emojis/coc/cwlLeague';
 
 interface UnrosteredCacheData {
   players: any[];
@@ -120,7 +120,7 @@ export const handleUnrosteredPagination = async (
     const hitRate = p.warHitRate || '—';
     const cwlStars = p.totalCwlStars || '—';
     const league = p.cwlLeague || 'Unknown';
-    const leagueEmoji = league !== 'Unknown' && league in WAR_LEAGUE ? WAR_LEAGUE[league as keyof typeof WAR_LEAGUE] : '🏆';
+    const leagueEmoji = getCwlLeagueEmoji(league);
     const stars = p.avgStars || '—';
     const attacks = p.totalAttacks || '—';
     const defStars = p.defenseAvgStars || '—';
@@ -280,7 +280,7 @@ export const refreshUnrosteredMessages = async (updatedPlayers: any[], allPlayer
         const hitRate = p.warHitRate || '—';
         const cwlStars = p.totalCwlStars || '—';
         const league = p.cwlLeague || 'Unknown';
-        const leagueEmoji = league !== 'Unknown' && league in WAR_LEAGUE ? WAR_LEAGUE[league as keyof typeof WAR_LEAGUE] : '🏆';
+        const leagueEmoji = getCwlLeagueEmoji(league);
         const stars = p.avgStars || '—';
         const attacks = p.totalAttacks || '—';
         const defStars = p.defenseAvgStars || '—';
@@ -452,7 +452,7 @@ export const refreshUnrosteredMessagesQuick = async (playerNameToRemove: string)
         const hitRate = p.warHitRate || '—';
         const cwlStars = p.totalCwlStars || '—';
         const league = p.cwlLeague || 'Unknown';
-        const leagueEmoji = league !== 'Unknown' && league in WAR_LEAGUE ? WAR_LEAGUE[league as keyof typeof WAR_LEAGUE] : '🏆';
+        const leagueEmoji = getCwlLeagueEmoji(league);
         const stars = p.avgStars || '—';
         const attacks = p.totalAttacks || '—';
         const defStars = p.defenseAvgStars || '—';
@@ -674,7 +674,7 @@ export const refreshUnrosteredMessagesAddPlayer = async (playerName: string) => 
           const hitRate = p.warHitRate || '—';
           const cwlStars = p.totalCwlStars || '—';
           const league = p.cwlLeague || 'Unknown';
-          const leagueEmoji = league !== 'Unknown' && league in WAR_LEAGUE ? WAR_LEAGUE[league as keyof typeof WAR_LEAGUE] : '🏆';
+          const leagueEmoji = getCwlLeagueEmoji(league);
           const stars = p.avgStars || '—';
           const attacks = p.totalAttacks || '—';
           const defStars = p.defenseAvgStars || '—';

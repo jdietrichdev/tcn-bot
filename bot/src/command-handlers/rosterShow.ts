@@ -6,7 +6,7 @@ import { fetchPlayersWithDetailsFromCSV, PlayerData } from "../util/fetchUnroste
 import { getPlayerCWLLeague, getPlayerWarHitRate } from "../adapters/clashking-adapter";
 import { v4 as uuidv4 } from 'uuid';
 import { storeCacheInDynamoDB } from "../component-handlers/rosterShowButton";
-import { WAR_LEAGUE } from '../constants/emojis/coc/cwlLeague';
+import { getCwlLeagueEmoji } from '../constants/emojis/coc/cwlLeague';
 
 export const handleRosterShow = async (
   interaction: APIChatInputApplicationCommandInteraction
@@ -185,7 +185,7 @@ export const handleRosterShow = async (
       const playerName = p.playerName.replace(/_/g, "\\_");
       const details = playerDetailsMap.get(p.playerName.toLowerCase().trim());
       const cwlLeague = cwlLeagueMap.get(p.playerName.toLowerCase().trim()) || 'Unknown';
-      const leagueEmoji = cwlLeague !== 'Unknown' && cwlLeague in WAR_LEAGUE ? WAR_LEAGUE[cwlLeague as keyof typeof WAR_LEAGUE] : '🏆';
+      const leagueEmoji = getCwlLeagueEmoji(cwlLeague);
       const hitRate = hitRateMap.get(p.playerName.toLowerCase().trim()) || '—';
       
       if (details) {
