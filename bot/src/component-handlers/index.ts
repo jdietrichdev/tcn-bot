@@ -28,6 +28,8 @@ import { handleBasePostComponent } from "./basePost";
 import {
   handleCwlRosterOptOut,
   handleCwlRosterOptOutSelect,
+  handleCwlRosterPage,
+  handleCwlFinalRosterPage,
   handleCwlRosterRefresh,
   handleCwlRosterAccountSelect,
   handleCwlRosterSignup,
@@ -59,6 +61,8 @@ const prefixHandlers: Record<string, Handler> = {
   cwl_roster_signup: (interaction) => handleCwlRosterSignup(interaction),
   cwl_roster_account: (interaction) => handleCwlRosterAccountSelect(interaction),
   cwl_roster_refresh: (interaction) => handleCwlRosterRefresh(interaction),
+  cwl_roster_page: (interaction) => handleCwlRosterPage(interaction),
+  cwl_final_roster_page: (interaction) => handleCwlFinalRosterPage(interaction),
   cwl_roster_optout_account: (interaction) =>
     handleCwlRosterOptOutSelect(interaction),
   cwl_roster_optout: (interaction) => handleCwlRosterOptOut(interaction),

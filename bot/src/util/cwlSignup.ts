@@ -1,4 +1,6 @@
 import {
+  APIActionRowComponent,
+  APIButtonComponent,
   APIEmbed,
   ButtonStyle,
   ComponentType,
@@ -17,6 +19,7 @@ export interface CwlSignupClan {
   capacity?: number;
   minTownHall?: number;
   roleId?: string;
+  roleName?: string;
   bulkRoleIds?: string[];
   signupOpen?: boolean;
 }
@@ -25,6 +28,7 @@ export interface CwlRosterAccount {
   userId: string;
   playerTag: string;
   playerName?: string;
+  discordName?: string;
   clanName?: string;
   townHallLevel?: number;
   heroes?: Record<string, number>;
@@ -66,6 +70,7 @@ const isCwlRosterAccount = (value: unknown): value is CwlRosterAccount =>
   typeof value.userId === "string" &&
   typeof value.playerTag === "string" &&
   (value.playerName === undefined || typeof value.playerName === "string") &&
+  (value.discordName === undefined || typeof value.discordName === "string") &&
   (value.clanName === undefined || typeof value.clanName === "string") &&
   (value.townHallLevel === undefined ||
     typeof value.townHallLevel === "number") &&
@@ -84,6 +89,7 @@ export const isCwlSignupClan = (value: unknown): value is CwlSignupClan =>
   (value.minTownHall === undefined ||
     typeof value.minTownHall === "number") &&
   (value.roleId === undefined || typeof value.roleId === "string") &&
+  (value.roleName === undefined || typeof value.roleName === "string") &&
   (value.bulkRoleIds === undefined ||
     (Array.isArray(value.bulkRoleIds) &&
       value.bulkRoleIds.every((role) => typeof role === "string"))) &&
@@ -163,52 +169,208 @@ const getHeroLevelSummary = (heroes: Record<string, number>) =>
     .map(([name, level]) => `${abbreviateHero(name)} ${level}`)
     .join(" • ");
 
+// Discord rejects embed descriptions longer than 4096 characters.
+const DISCORD_EMBED_DESCRIPTION_LIMIT = 4096;
+const NO_ACCOUNTS_TEXT = "_No accounts signed up yet._";
+
+const escapeMarkdown = (text: string) => text.replace(/([*_`~|\\])/g, "\\$1");
+
+export const getCwlRoleDisplay = (clan: CwlSignupClan) => {
+  if (!clan.roleId) {
+    return "Not set";
+  }
+  return clan.roleName ? escapeMarkdown(clan.roleName) : `Role ID ${clan.roleId}`;
+};
+
+const formatRosterAccountLine = (
+  account: CwlRosterAccount,
+  townHallEmojiIds: Record<string, string>
+) => {
+  const townHall = getTownHallEmoji(account.townHallLevel, townHallEmojiIds);
+  const discord = account.discordName
+    ? escapeMarkdown(account.discordName)
+    : `<@${account.userId}>`;
+  return `${townHall.markup} ${discord} | **${account.playerName ?? account.playerTag}** | ${account.clanName ?? "Ungrouped"}`;
+};
+
+const getCwlRosterHeader = (clan: CwlSignupClan) => {
+  const leagueEmoji = WAR_LEAGUE[clan.league as keyof typeof WAR_LEAGUE] ?? "🏆";
+  return [
+    `**${leagueEmoji} ${clan.league}**`,
+    `**TOWN HALL  DISCORD  PLAYER  CLAN**`,
+  ].join("\n");
+};
+
+export const getCwlRosterPages = (
+  clan: CwlSignupClan,
+  townHallEmojiIds: Record<string, string>
+): string[] => {
+  const lines = (clan.accounts ?? []).map((account) =>
+    formatRosterAccountLine(account, townHallEmojiIds)
+  );
+  if (lines.length === 0) {
+    return [NO_ACCOUNTS_TEXT];
+  }
+  const budget =
+    DISCORD_EMBED_DESCRIPTION_LIMIT - getCwlRosterHeader(clan).length - 1;
+  const pages: string[] = [];
+  let currentLines: string[] = [];
+  let currentLength = 0;
+  for (const line of lines) {
+    const addedLength = line.length + 1;
+    if (currentLines.length > 0 && currentLength + addedLength > budget) {
+      pages.push(currentLines.join("\n"));
+      currentLines = [];
+      currentLength = 0;
+    }
+    currentLines.push(line);
+    currentLength += addedLength;
+  }
+  pages.push(currentLines.join("\n"));
+  return pages;
+};
+
 export const buildCwlRosterEmbed = (
   signupName: string,
   clan: CwlSignupClan,
-  townHallEmojiIds: Record<string, string>
+  townHallEmojiIds: Record<string, string>,
+  page = 0
 ): APIEmbed => {
   const accounts = clan.accounts ?? [];
-  const roster = accounts
-    .slice(0, 35)
-    .map((account) => {
-      const townHall = getTownHallEmoji(
-        account.townHallLevel,
-        townHallEmojiIds
-      );
-      return `${townHall.markup} <@${account.userId}> | **${account.playerName ?? account.playerTag}** | ${account.clanName ?? "Ungrouped"}`;
-    })
-    .join("\n");
-  const leagueEmoji =
-    WAR_LEAGUE[clan.league as keyof typeof WAR_LEAGUE] ?? "🏆";
+  const pages = getCwlRosterPages(clan, townHallEmojiIds);
+  const pageIndex = Math.min(Math.max(page, 0), pages.length - 1);
   const signupOpen = clan.signupOpen !== false;
+  const pageText = pages.length > 1 ? `\nPage ${pageIndex + 1}/${pages.length}` : "";
 
   return {
     title: `${clan.name} (#${clan.tag})`,
     url: clan.link,
     color: 0x551a8b,
-    description: [
-      `**${leagueEmoji} ${clan.league}**`,
-      `**TOWN HALL  DISCORD  PLAYER  CLAN**`,
-      roster || "_No accounts signed up yet._",
-    ].join("\n"),
+    description: [getCwlRosterHeader(clan), pages[pageIndex]].join("\n"),
     footer: {
-      text: `${signupName} | Role ${clan.roleId ? `<@&${clan.roleId}>` : "Not set"}\nTotal ${accounts.length}/${clan.capacity ?? 50} | Min. TH${clan.minTownHall ?? 15}\nSignup is ${signupOpen ? "open" : "closed"}`,
+      text: `${signupName} | Role ${getCwlRoleDisplay(clan)}\nTotal ${accounts.length}/${clan.capacity ?? 50} | Min. TH${clan.minTownHall ?? 15}\nSignup is ${signupOpen ? "open" : "closed"}${pageText}`,
     },
+  };
+};
+
+export const CWL_ROSTER_PAGE_PREFIX = "cwl_roster_page";
+export const CWL_FINAL_ROSTER_PAGE_PREFIX = "cwl_final_roster_page";
+
+export const parseCwlRosterPageCustomId = (customId: string, prefix: string) => {
+  const details = customId.slice(prefix.length + 1);
+  const pageSeparator = details.lastIndexOf(":");
+  const head = details.slice(0, pageSeparator);
+  const clanSeparator = head.lastIndexOf(":");
+  return {
+    signupId: head.slice(0, clanSeparator),
+    clanTag: head.slice(clanSeparator + 1),
+    page: Number(details.slice(pageSeparator + 1)),
+  };
+};
+
+export const buildCwlRosterPageRow = (
+  signupId: string,
+  clanTag: string,
+  page: number,
+  pageCount: number,
+  prefix = CWL_ROSTER_PAGE_PREFIX
+): APIActionRowComponent<APIButtonComponent> => ({
+  type: ComponentType.ActionRow,
+  components: [
+    {
+      type: ComponentType.Button,
+      style: ButtonStyle.Secondary,
+      label: "◀",
+      custom_id: `${prefix}:${signupId}:${clanTag}:${page - 1}`,
+      disabled: page <= 0,
+    },
+    {
+      type: ComponentType.Button,
+      style: ButtonStyle.Secondary,
+      label: `${page + 1}/${pageCount}`,
+      custom_id: `${prefix}:${signupId}:${clanTag}:${page}`,
+      disabled: true,
+    },
+    {
+      type: ComponentType.Button,
+      style: ButtonStyle.Secondary,
+      label: "▶",
+      custom_id: `${prefix}:${signupId}:${clanTag}:${page + 1}`,
+      disabled: page >= pageCount - 1,
+    },
+  ],
+});
+
+const FINAL_ROSTER_COLOR = 0xf1c40f;
+
+export const buildCwlFinalRosterEmbed = (
+  signupName: string,
+  clan: CwlSignupClan,
+  townHallEmojiIds: Record<string, string>,
+  page = 0
+): APIEmbed => {
+  const pages = getCwlRosterPages(clan, townHallEmojiIds);
+  const pageIndex = Math.min(Math.max(page, 0), pages.length - 1);
+  const pageText =
+    pages.length > 1 ? ` • Page ${pageIndex + 1}/${pages.length}` : "";
+
+  return {
+    title: `📜 Final CWL Roster • ${clan.name}`,
+    url: clan.link,
+    color: FINAL_ROSTER_COLOR,
+    description: [getCwlRosterHeader(clan), pages[pageIndex]].join("\n"),
+    footer: {
+      text: `${signupName} • #${clan.tag} • ${clan.accounts?.length ?? 0}/${clan.capacity ?? 50} players • Min. TH${clan.minTownHall ?? 15}${pageText}`,
+    },
+    timestamp: new Date().toISOString(),
+  };
+};
+
+export const buildCwlFinalRosterMessage = (
+  signup: CwlSignupRecord,
+  clan: CwlSignupClan,
+  townHallEmojiIds: Record<string, string>,
+  page = 0
+): RESTPostAPIWebhookWithTokenJSONBody => {
+  const signupId = getCwlSignupId(signup);
+  const pageCount = getCwlRosterPages(clan, townHallEmojiIds).length;
+
+  return {
+    content: clan.roleId ? `<@&${clan.roleId}>` : undefined,
+    allowed_mentions: { roles: clan.roleId ? [clan.roleId] : [] },
+    embeds: [
+      buildCwlFinalRosterEmbed(signup.signupName, clan, townHallEmojiIds, page),
+    ],
+    components:
+      pageCount > 1
+        ? [
+            buildCwlRosterPageRow(
+              signupId,
+              clan.tag,
+              page,
+              pageCount,
+              CWL_FINAL_ROSTER_PAGE_PREFIX
+            ),
+          ]
+        : undefined,
   };
 };
 
 export const buildCwlRosterMessage = (
   signup: CwlSignupRecord,
   clan: CwlSignupClan,
-  townHallEmojiIds: Record<string, string>
+  townHallEmojiIds: Record<string, string>,
+  page = 0
 ): RESTPostAPIWebhookWithTokenJSONBody => {
   const signupId = getCwlSignupId(signup);
   const capacity = clan.capacity ?? 50;
   const signupOpen = clan.signupOpen !== false;
+  const pageCount = getCwlRosterPages(clan, townHallEmojiIds).length;
 
   return {
-    embeds: [buildCwlRosterEmbed(signup.signupName, clan, townHallEmojiIds)],
+    embeds: [
+      buildCwlRosterEmbed(signup.signupName, clan, townHallEmojiIds, page),
+    ],
     components: [
       {
         type: ComponentType.ActionRow,
@@ -241,6 +403,9 @@ export const buildCwlRosterMessage = (
           },
         ],
       },
+      ...(pageCount > 1
+        ? [buildCwlRosterPageRow(signupId, clan.tag, page, pageCount)]
+        : []),
     ],
   };
 };
@@ -291,7 +456,7 @@ export const buildCwlDashboardMessage = (
       `League: **${clan.league}**`,
       `Roster: **${clan.accounts?.length ?? 0}/${clan.capacity ?? 50}**`,
       `Minimum TH: **${clan.minTownHall ?? 15}**`,
-      `Role: ${clan.roleId ? `<@&${clan.roleId}>` : "Not set"}`,
+      `Role: ${getCwlRoleDisplay(clan)}`,
       `Signup: **${clan.signupOpen === false ? "Closed" : "Open"}**`,
     ].join(" • "),
     inline: false,

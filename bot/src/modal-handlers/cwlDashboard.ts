@@ -9,6 +9,7 @@ import {
 } from "discord-api-types/v10";
 import { QueryCommand } from "@aws-sdk/lib-dynamodb";
 import { getPlayer } from "../adapters/coc-api-adapter";
+import { getGuildRoleContext } from "../adapters/discord-adapter";
 import {
   getChannel,
   grantRole,
@@ -558,6 +559,15 @@ export const submitCwlDashboardModal = async (
         throw new Error("Role ID must be a valid Discord role ID or blank.");
       }
       clan.roleId = roleValue || undefined;
+      clan.roleName = undefined;
+      if (roleValue) {
+        const { roles } = await getGuildRoleContext(interaction.guild_id!);
+        const role = roles.find((item) => item.id === roleValue);
+        if (!role) {
+          throw new Error("That role ID was not found in this server.");
+        }
+        clan.roleName = role.name;
+      }
       await saveCwlSignup(signup);
       await refreshSignupMessages(signup);
       await finishSubmission(
