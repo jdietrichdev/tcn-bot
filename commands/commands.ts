@@ -421,6 +421,16 @@ export const cwlPing = new SlashCommandBuilder()
       .setAutocomplete(true);
   });
 
+export const cwlClose = new SlashCommandBuilder()
+  .setName('cwl-close')
+  .setDescription('Close all CWL signups and tryout tickets and reset participant roles')
+  .setDefaultMemberPermissions(PermissionFlagsBits.Administrator);
+
+export const supportPanel = new SlashCommandBuilder()
+  .setName('support-panel')
+  .setDescription('Post the support ticket panel')
+  .setDefaultMemberPermissions(PermissionFlagsBits.Administrator);
+
 export const cwlQuestions = new SlashCommandBuilder()
   .setName('cwl-questions')
   .setDescription('Ask questions for CWL')

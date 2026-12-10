@@ -4,6 +4,7 @@ import { BUTTONS } from './buttons';
 
 const BUTTON_MODAL_TRIGGERS = [
   'apply',
+  'supportOpen',
   'leadApply',
   'denyApp',
   'signupAccount',

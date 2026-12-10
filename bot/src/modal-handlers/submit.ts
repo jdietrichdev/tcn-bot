@@ -8,6 +8,7 @@ import { submitVoteNominationModal } from './nominationVote';
 import { submitLinkAccountModal } from './linkAccount';
 import { submitBasePostEditModal } from './basePost';
 import { submitCwlDashboardModal } from './cwlDashboard';
+import { submitSupportModal } from './support';
 
 export const submitModal = async (interaction: APIModalSubmitInteraction) => {
   if (interaction.data.custom_id.startsWith('cwlDashboardModal:')) {
@@ -24,6 +25,9 @@ export const submitModal = async (interaction: APIModalSubmitInteraction) => {
   switch (id) {
     case 'applicationModal':
       await submitApplyModal(interaction);
+      break;
+    case 'supportModal':
+      await submitSupportModal(interaction);
       break;
     case 'leadApplicationModal':
       await submitLeadApplyModal(interaction);

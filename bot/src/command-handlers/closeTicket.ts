@@ -24,6 +24,7 @@ import {
   TicketRecruiterMessage,
 } from "../util/recruitmentTracker";
 import { deleteTicketChannel, ensureArchiveCapacity } from "../util/ticketDeletion";
+import { isSupportStaff } from "../component-handlers/supportTicket";
 
 export const closeTicket = async (
   interaction: APIApplicationCommandInteraction
@@ -38,22 +39,29 @@ export const closeTicket = async (
         (config.CWL_TRYOUT_STAFF_ROLES?.some((roleId) =>
           interaction.member?.roles.includes(roleId)
         ) ?? false);
+      const isSupport = typeof channelTopic === "string" && channelTopic.startsWith("Support ticket for ");
       if (
-        hasCwlTryoutStaffRole || await isActorRecruiter(
+        hasCwlTryoutStaffRole ||
+        (isSupport && !!interaction.member && isSupportStaff(interaction.member.roles, interaction.member.permissions, config)) ||
+        await isActorRecruiter(
           interaction.guild_id!,
           interaction.member!.user.id,
           config
         ) || await isActorAdmin(interaction.guild_id!, interaction.member!.user.id, config)
       ) {
         const channelId = interaction.channel.id;
-        if (isCwlTryout) {
+        if (isCwlTryout || isSupport) {
+          if (isSupport && !config.SUPPORT_ARCHIVE_CHANNEL) {
+            throw new Error("No support transcript channel is configured.");
+          }
           await deleteTicketChannel({
             guildId: interaction.guild_id!,
             channelId,
             config,
             deletedById: interaction.member!.user.id,
             deletedByUsername: interaction.member!.user.username,
-            deletionReason: "CWL tryout ticket closed.",
+            deletionReason: isSupport ? "Support ticket closed." : "CWL tryout ticket closed.",
+            transcriptChannelId: isSupport ? config.SUPPORT_ARCHIVE_CHANNEL : undefined,
           });
           return;
         }

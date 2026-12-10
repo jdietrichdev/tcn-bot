@@ -36,6 +36,7 @@ import {
 } from "./cwlRosterSignup";
 import { handleCwlSignupDashboard } from "./cwlSignupDashboard";
 import { notifyCwlTryoutStaff } from "./cwlTryoutReady";
+import { acceptSupportTicket } from "./supportTicket";
 
 type Handler = (interaction: APIMessageComponentInteraction, config?: any) => Promise<any>;
 
@@ -45,6 +46,7 @@ const handlers: Record<string, Handler> = {
   closeRecruit: (interaction) => closeRecruit(interaction),
   closeTicket: (interaction, config) => closeTicket(interaction, config),
   cwlTryoutReady: (interaction) => notifyCwlTryoutStaff(interaction),
+  supportAccept: (interaction) => acceptSupportTicket(interaction),
   deleteTicket: (interaction, config) => deleteTicket(interaction, config),
   reopenTicket: (interaction, config) => reopenTicket(interaction, config),
   grantRoles: (interaction, config) => grantRoles(interaction, config),
