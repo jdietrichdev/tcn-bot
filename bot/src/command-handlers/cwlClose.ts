@@ -127,7 +127,9 @@ export const handleCwlClose = async (
         addMessage(config.CWL_SIGNUP_CHANNEL, signup.message);
       }
     }
-    if (users.size && (!config.CWL_PENDING_ROLE || !config.CWL_READY_ROLE)) {
+    const statusRolesMissing = !config.CWL_PENDING_ROLE && !config.CWL_READY_ROLE;
+    if (users.size && (!config.CWL_PENDING_ROLE || !config.CWL_READY_ROLE) &&
+        !(statusRolesMissing && config.CWL_CLOSE_ALLOW_MISSING_STATUS_ROLES)) {
       throw new Error("CWL Pending and CWL Ready roles must be configured before closing signups.");
     }
     if (config.CWL_PENDING_ROLE) roles.delete(config.CWL_PENDING_ROLE);
@@ -207,7 +209,8 @@ export const handleCwlClose = async (
       }));
     }
     await updateResponse(interaction.application_id, interaction.token, {
-      content: `Closed ${signups.length} CWL signup(s), removed ${ticketChannels.size} tryout ticket(s), and reset ${users.size} signed-up member(s).`,
+      content: `Closed ${signups.length} CWL signup(s), removed ${ticketChannels.size} tryout ticket(s), and cleaned roles for ${users.size} signed-up member(s).` +
+        (users.size && statusRolesMissing ? " CWL Pending and Ready roles are not configured in this server, so status roles were not changed." : ""),
     });
   } catch (error) {
     console.error("Failed to close CWL signups", error);

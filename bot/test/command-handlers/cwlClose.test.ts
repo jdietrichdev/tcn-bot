@@ -81,4 +81,22 @@ describe("CWL close", () => {
     expect(jest.mocked(dynamoDbClient.send).mock.calls.filter(([command]) => command instanceof DeleteCommand)).toHaveLength(2);
     expect(updateResponse).toHaveBeenCalledWith("app", "token", expect.objectContaining({ content: expect.stringContaining("Closed 1") }));
   });
+
+  it("cleans test-server signups and tryouts without configured status roles", async () => {
+    const testGuildId = "1021786969077973022";
+    const testInteraction = {
+      ...interaction,
+      guild_id: testGuildId,
+      member: { ...interaction.member!, roles: [getConfig(testGuildId).ADMIN_ROLE] },
+    };
+    await handleCwlClose(testInteraction);
+    expect(deleteMessage).toHaveBeenCalledWith("rosters", "message");
+    expect(deleteChannel).toHaveBeenCalledWith("ticket");
+    expect(removeRole).toHaveBeenCalledWith(testGuildId, "123", "clan-role", true);
+    expect(grantRole).not.toHaveBeenCalled();
+    expect(jest.mocked(dynamoDbClient.send).mock.calls.filter(([command]) => command instanceof DeleteCommand)).toHaveLength(2);
+    expect(updateResponse).toHaveBeenCalledWith("app", "token", expect.objectContaining({
+      content: expect.stringContaining("status roles were not changed"),
+    }));
+  });
 });
