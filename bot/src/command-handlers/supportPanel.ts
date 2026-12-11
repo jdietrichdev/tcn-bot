@@ -18,7 +18,8 @@ export const handleSupportPanel = async (interaction: APIChatInputApplicationCom
         icon_url: "https://images-ext-1.discordapp.net/external/5TLPW34JveeRR-QrB_fzOLgEozW022Mfdy_gjvbsYMg/https/cdn.discordapp.com/icons/1310007885656363068/a_be409492334c99d7ae601a20db8d95b2.gif",
       },
       title: "Support Ticket",
-      description: "Need help? Open a support request and tell us your player tag and question or issue. Staff will review your ticket request shortly. You will be mentioned in a private channel once it is reviewed.",
+      color: 0x551a8b,
+      description: "Need help? Open a support request and tell us your player tag and question or issue.",
     }],
     components: [{
       type: ComponentType.ActionRow,

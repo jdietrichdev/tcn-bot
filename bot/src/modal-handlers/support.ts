@@ -70,7 +70,7 @@ export const submitSupportModal = async (interaction: APIModalSubmitInteraction)
       }],
     }, config.SUPPORT_REVIEW_CHANNEL);
     await updateResponse(interaction.application_id, interaction.token, {
-      content: "Your support request was sent to staff for review.",
+      content: "Your ticket has been sent to the staff for review. We will get to it ASAP. You will be mentioned in a private channel after your ticket has been reviewed.",
     });
   } catch (error) {
     console.error("Failed to submit support request", error);

@@ -28,6 +28,9 @@ describe("support questionnaire", () => {
         { name: "User ID", value: "123" },
       ]) })],
     }), getConfig(interaction.guild_id!).SUPPORT_REVIEW_CHANNEL);
+    expect(updateResponse).toHaveBeenCalledWith("app", "token", {
+      content: "Your ticket has been sent to the staff for review. We will get to it ASAP. You will be mentioned in a private channel after your ticket has been reviewed.",
+    });
   });
 
   it("rejects tags that cannot safely identify a player", async () => {
