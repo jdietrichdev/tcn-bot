@@ -12,6 +12,7 @@ export const handleAutocomplete = async (
         return await autocomplete.handleCwlRoster(interaction);
       case "cwl-add-clan":
       case "cwl-dashboard":
+      case "cwl-ping":
       case "initiate-cwl-signup":
       case "cwl-announce-roster":
         return await autocomplete.handleCwlSignupAutocomplete(interaction);

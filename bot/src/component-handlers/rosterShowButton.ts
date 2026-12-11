@@ -2,7 +2,7 @@ import { APIMessageComponentInteraction, APIEmbed, ComponentType, ButtonStyle, I
 import { dynamoDbClient } from '../clients/dynamodb-client';
 import { PutCommand, GetCommand } from '@aws-sdk/lib-dynamodb';
 import { updateMessage } from '../adapters/discord-adapter';
-import { WAR_LEAGUE } from '../constants/emojis/coc/cwlLeague';
+import { getCwlLeagueEmoji } from '../constants/emojis/coc/cwlLeague';
 
 interface RosterShowCacheData {
   rosterName: string;
@@ -108,7 +108,7 @@ export const handleRosterShowPagination = async (
     const playerName = p.playerName.replace(/_/g, "\\_");
     const details = detailsMap.get(p.playerName.toLowerCase().trim());
     const cwlLeague = leagueMap.get(p.playerName.toLowerCase().trim()) || 'Unknown';
-    const leagueEmoji = cwlLeague !== 'Unknown' && cwlLeague in WAR_LEAGUE ? WAR_LEAGUE[cwlLeague as keyof typeof WAR_LEAGUE] : '🏆';
+    const leagueEmoji = getCwlLeagueEmoji(cwlLeague);
     const hitRate = rateMap.get(p.playerName.toLowerCase().trim()) || '—';
     
     if (details) {

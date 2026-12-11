@@ -13,6 +13,10 @@ import {
   updateResponse,
 } from "../adapters/discord-adapter";
 import { getMessageSender } from "../util/interaction-util";
+import {
+  getDiscordDisplayName,
+  refreshCwlRosterAccounts,
+} from "../util/cwlRosterRefresh";
 import { getConfig, getCwlClanRoleId } from "../util/serverConfig";
 import {
   getCwlLeagueRank,
@@ -20,15 +24,19 @@ import {
   getCwlTryoutCategoryKey,
 } from "../util/cwlSignupEligibility";
 import { createCwlTryoutTicket } from "../util/cwlTryoutTicket";
-import { updateCwlSignupRoles } from "../util/cwlSignupRoles";
+import { revokeCwlClanRoleIfUnused, updateCwlSignupRoles } from "../util/cwlSignupRoles";
 import {
+  buildCwlFinalRosterMessage,
   buildCwlRosterMessage,
   buildLinkedAccountsEmbed,
+  CWL_FINAL_ROSTER_PAGE_PREFIX,
+  CWL_ROSTER_PAGE_PREFIX,
   CwlLinkedAccountSummary,
   CwlRosterAccount,
   CwlSignupClan,
   getCwlSignupId,
   getCwlRosterCustomId,
+  parseCwlRosterPageCustomId,
 } from "../util/cwlSignup";
 import {
   getTownHallEmoji,
@@ -288,6 +296,10 @@ const addAccountToRoster = async (
       playerName: accountSummary.name,
       clanName: accountSummary.clanName,
       townHallLevel: accountSummary.townHallLevel,
+      discordName: getDiscordDisplayName({
+        nick: interaction.member?.nick,
+        user: getMessageSender(interaction),
+      }),
     });
     clan.accounts = accounts;
     await saveCwlSignup(signup);
@@ -440,6 +452,10 @@ const updateRosterMessage = async (
     });
     return;
   }
+  if (interaction.guild_id) {
+    await refreshCwlRosterAccounts(interaction.guild_id, clan);
+    await saveCwlSignup(signup);
+  }
   await updateMessage(
     signup.channelId,
     clan.messageId,
@@ -471,6 +487,74 @@ export const handleCwlRosterRefresh = async (
       "Failed to refresh CWL roster",
       err,
       "Could not refresh this CWL roster. Please try again."
+    );
+  }
+};
+
+export const handleCwlRosterPage = async (
+  interaction: APIMessageComponentInteraction
+) => {
+  try {
+    const { signupId, clanTag, page } = parseCwlRosterPageCustomId(
+      interaction.data.custom_id,
+      CWL_ROSTER_PAGE_PREFIX
+    );
+    if (!Number.isInteger(page) || page < 0 || !isClanTag(clanTag)) {
+      throw new Error("Invalid CWL roster page interaction.");
+    }
+    const signup = await getSignup(interaction, signupId, undefined);
+    const clan = signup && getClan(signup, clanTag);
+    if (!signup || !clan?.messageId) {
+      await updateResponse(interaction.application_id, interaction.token, {
+        content: "This CWL roster is no longer available.",
+      });
+      return;
+    }
+    await updateResponse(
+      interaction.application_id,
+      interaction.token,
+      buildCwlRosterMessage(signup, clan, loadTownHallEmojiMap(), page)
+    );
+  } catch (err) {
+    await respondWithError(
+      interaction,
+      "Failed to change CWL roster page",
+      err,
+      "Could not change the CWL roster page. Please try again."
+    );
+  }
+};
+
+export const handleCwlFinalRosterPage = async (
+  interaction: APIMessageComponentInteraction
+) => {
+  try {
+    const { signupId, clanTag, page } = parseCwlRosterPageCustomId(
+      interaction.data.custom_id,
+      CWL_FINAL_ROSTER_PAGE_PREFIX
+    );
+    if (!Number.isInteger(page) || page < 0 || !isClanTag(clanTag)) {
+      throw new Error("Invalid final CWL roster page interaction.");
+    }
+    const signup = await getSignup(interaction, signupId, undefined);
+    const clan = signup && getClan(signup, clanTag);
+    if (!signup || !clan) {
+      await updateResponse(interaction.application_id, interaction.token, {
+        content: "This CWL roster is no longer available.",
+      });
+      return;
+    }
+    await updateResponse(
+      interaction.application_id,
+      interaction.token,
+      buildCwlFinalRosterMessage(signup, clan, loadTownHallEmojiMap(), page)
+    );
+  } catch (err) {
+    await respondWithError(
+      interaction,
+      "Failed to change CWL roster page",
+      err,
+      "Could not change the CWL roster page. Please try again."
     );
   }
 };
@@ -565,6 +649,14 @@ const removeAccountFromRoster = async (
       )
   );
   await saveCwlSignup(signup);
+  const roleWarning = interaction.guild_id
+    ? await revokeCwlClanRoleIfUnused(
+        interaction.guild_id,
+        account.userId,
+        clan,
+        getConfig(interaction.guild_id)
+      )
+    : "";
   if (clan.messageId && signup.channelId) {
     await updateMessage(
       signup.channelId,
@@ -573,7 +665,7 @@ const removeAccountFromRoster = async (
     );
   }
   await updateResponse(interaction.application_id, interaction.token, {
-    content: `Removed ${account.playerTag} from the **${clan.name}** roster.`,
+    content: `Removed ${account.playerTag} from the **${clan.name}** roster.${roleWarning}`,
   });
 };
 

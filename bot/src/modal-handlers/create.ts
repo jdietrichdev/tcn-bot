@@ -12,6 +12,7 @@ import { createVoteNominationModal } from './nominationVote';
 import { createLinkAccountModal } from './linkAccount';
 import { createBasePostSettingsModal } from './basePost';
 import { createCwlDashboardModal } from './cwlDashboard';
+import { createSupportModal } from './support';
 
 export const createModal = async (
   interaction:
@@ -34,6 +35,8 @@ export const createModal = async (
   switch (trigger) {
     case 'apply':
       return createApplyModal(interaction);
+    case 'supportOpen':
+      return createSupportModal(interaction);
     case 'lead-apply':
     case 'applyLead':
       return createLeadApplyModal(interaction);

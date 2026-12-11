@@ -18,7 +18,7 @@ import {
   submitCwlDashboardModal,
 } from "../../src/modal-handlers/cwlDashboard";
 import { CwlSignupRecord } from "../../src/util/cwlSignup";
-import { updateCwlSignupRoles } from "../../src/util/cwlSignupRoles";
+import { revokeCwlClanRoleIfUnused, updateCwlSignupRoles } from "../../src/util/cwlSignupRoles";
 
 jest.mock("../../src/adapters/coc-api-adapter", () => ({
   getPlayer: jest.fn(),
@@ -37,6 +37,7 @@ jest.mock("../../src/component-handlers/cwlSignupDashboard", () => ({
 }));
 jest.mock("../../src/util/cwlSignupRoles", () => ({
   updateCwlSignupRoles: jest.fn().mockResolvedValue(""),
+  revokeCwlClanRoleIfUnused: jest.fn().mockResolvedValue(""),
 }));
 jest.mock("../../src/util/serverConfig", () => ({
   getCwlClanRoleId: jest.fn((config, clan) =>
@@ -220,10 +221,16 @@ describe("CWL dashboard player management", () => {
     expect(signup.clans[0].accounts).toEqual([]);
     expect(jest.mocked(getPlayer)).not.toHaveBeenCalled();
     expect(updateCwlSignupRoles).not.toHaveBeenCalled();
+    expect(revokeCwlClanRoleIfUnused).toHaveBeenCalledWith(
+      "guild",
+      expect.any(String),
+      expect.objectContaining({ name: "MiniPoint" }),
+      expect.any(Object)
+    );
     expect(jest.mocked(updateResponse)).toHaveBeenCalledWith(
       "application",
       "modal-token",
-      { content: "Removed #EXISTING1 from the **MiniPoint** roster." }
+      { content: expect.stringContaining("Removed #EXISTING1 from the **MiniPoint** roster.") }
     );
   });
 });

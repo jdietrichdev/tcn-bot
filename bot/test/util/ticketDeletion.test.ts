@@ -70,3 +70,15 @@ test("does not delete a channel if transcript storage fails", async () => {
   expect(deleteChannel).not.toHaveBeenCalled();
   expect(sendMessage).not.toHaveBeenCalled();
 });
+
+test("posts support transcripts to the support archive before deleting the channel", async () => {
+  jest.mocked(getChannel).mockResolvedValue({
+    id: "ticket", type: ChannelType.GuildText, topic: "Support ticket for #ABC:owner",
+  } as never);
+  await deleteTicketChannel({ ...options, deletionReason: "Support ticket closed.", transcriptChannelId: "support-archive" });
+  expect(sendMessage).toHaveBeenCalledWith(
+    expect.objectContaining({ embeds: [expect.objectContaining({ title: "Support ticket for Player" })] }),
+    "support-archive"
+  );
+  expect(deleteChannel).toHaveBeenCalledWith("ticket");
+});

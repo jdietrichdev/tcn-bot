@@ -6,7 +6,7 @@ import { QueryCommand } from '@aws-sdk/lib-dynamodb';
 import { getPlayerCWLLeague, getPlayerWarHitRate } from '../adapters/clashking-adapter';
 import { unrosteredDataCache, storeCacheInDynamoDB } from '../component-handlers/unrosteredButton';
 import { fetchCWLResponses, CWLResponse } from '../util/fetchCWLResponses';
-import { WAR_LEAGUE } from '../constants/emojis/coc/cwlLeague';
+import { getCwlLeagueEmoji } from '../constants/emojis/coc/cwlLeague';
 import { getConfig } from '../util/serverConfig';
 import { handlePendingCwlCommand } from './pendingCwl';
 
@@ -188,7 +188,7 @@ export const handleUnrosteredCommand = async (
       const hitRate = p.warHitRate || '—';
       const cwlStars = p.totalCwlStars || '—';
       const league = p.cwlLeague || 'Unknown';
-      const leagueEmoji = league !== 'Unknown' && league in WAR_LEAGUE ? WAR_LEAGUE[league as keyof typeof WAR_LEAGUE] : '🏆';
+      const leagueEmoji = getCwlLeagueEmoji(league);
       const stars = p.avgStars || '—';
       const attacks = p.totalAttacks || '—';
       const defStars = p.defenseAvgStars || '—';

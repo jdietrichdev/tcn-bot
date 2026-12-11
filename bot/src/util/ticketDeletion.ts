@@ -38,6 +38,7 @@ interface TicketDeletionOptions {
   deletedByUsername: string;
   channel?: APIGuildTextChannel<GuildTextChannelType>;
   deletionReason?: string;
+  transcriptChannelId?: string;
 }
 
 interface ArchiveCleanupOptions {
@@ -59,6 +60,7 @@ export const deleteTicketChannel = async (
     deletedById,
     channel: channelInput,
     deletionReason,
+    transcriptChannelId,
   } = options;
 
   let channel = channelInput;
@@ -165,7 +167,7 @@ export const deleteTicketChannel = async (
         },
       ],
     },
-    config.TRANSCRIPT_CHANNEL
+    transcriptChannelId ?? config.TRANSCRIPT_CHANNEL
   );
 
   await deleteChannel(channelId);
@@ -317,7 +319,9 @@ const createTranscript = async ({
   const embed: APIEmbed = {
     title: channel.topic?.startsWith("CWL tryout for ")
       ? `CWL tryout for ${applicant.username}`
-      : `Clan application for ${applicant.username}`,
+      : channel.topic?.startsWith("Support ticket for ")
+        ? `Support ticket for ${applicant.username}`
+        : `Clan application for ${applicant.username}`,
     fields: [
       {
         name: "Created by",

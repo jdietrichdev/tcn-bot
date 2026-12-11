@@ -409,6 +409,28 @@ export const cwlDashboard = new SlashCommandBuilder()
       .setAutocomplete(true);
   });
 
+export const cwlPing = new SlashCommandBuilder()
+  .setName('cwl-ping')
+  .setDescription('Ping players on a CWL roster who are not in their CWL clan')
+  .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+  .addStringOption((option) => {
+    return option
+      .setName('signup-name')
+      .setDescription('CWL signup to check')
+      .setRequired(true)
+      .setAutocomplete(true);
+  });
+
+export const cwlClose = new SlashCommandBuilder()
+  .setName('cwl-close')
+  .setDescription('Close all CWL signups and tryout tickets and reset participant roles')
+  .setDefaultMemberPermissions(PermissionFlagsBits.Administrator);
+
+export const supportPanel = new SlashCommandBuilder()
+  .setName('support-panel')
+  .setDescription('Post the support ticket panel')
+  .setDefaultMemberPermissions(PermissionFlagsBits.Administrator);
+
 export const cwlQuestions = new SlashCommandBuilder()
   .setName('cwl-questions')
   .setDescription('Ask questions for CWL')
